@@ -331,11 +331,23 @@ struct FunctionDoc {
 };
 
 static void RegisterDocumented(ExtensionLoader &loader, ScalarFunctionSet set, const FunctionDoc &doc) {
+	set.ApplyToFunctions([&](ScalarFunction &function) {
+		auto &signature = function.GetSignature();
+		if (signature.GetParameters().size() != doc.parameter_names.size()) {
+			throw InternalException("Parameter name count does not match signature for function '%s'", function.name);
+		}
+		for (idx_t i = 0; i < doc.parameter_names.size(); i++) {
+			signature.GetParameter(i).SetName(Identifier(doc.parameter_names[i]));
+		}
+	});
+
 	CreateScalarFunctionInfo info(std::move(set));
 	// Matches what the bare RegisterFunction overload does internally; the default
 	// on CreateInfo is ERROR_ON_CONFLICT.
 	info.on_conflict = OnCreateConflict::ALTER_ON_CONFLICT;
-	info.alias_of = doc.alias_of;
+	// duckdb/src/function/register_function_list.cpp
+	// 48:     info.alias_of = Identifier(function.alias_of);
+	info.alias_of = Identifier(doc.alias_of);
 
 	// A single description with no parameter_types applies to every overload
 	// (DOUBLE and BIGINT) of the function.
@@ -366,12 +378,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 	                                 ClampFunction<double>                                            // implementation
 	);
 	// Specify null handling: returns NULL if any input is NULL
-	double_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	double_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_fun.SetFallible(); // Mark as fallible to allow error propagation
 
 	// Define clamp for BIGINT (int64_t) type
 	auto bigint_fun = ScalarFunction({LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::BIGINT},
 	                                 LogicalType::BIGINT, ClampFunction<int64_t>);
-	bigint_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_fun.SetFallible(); // Mark as fallible to allow error propagation
 
 	// Add both type-specific implementations to the function set
 	clamp.AddFunction(double_fun);
@@ -389,12 +403,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 
 	// Define saturate for DOUBLE type
 	auto double_sat_fun = ScalarFunction({LogicalType::DOUBLE}, LogicalType::DOUBLE, SaturateFunction<double>);
-	double_sat_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	double_sat_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_sat_fun.SetFallible(); // Mark as fallible to allow error propagation
 	saturate.AddFunction(double_sat_fun);
 
 	// Define saturate for BIGINT (int64_t) type
 	auto bigint_sat_fun = ScalarFunction({LogicalType::BIGINT}, LogicalType::BIGINT, SaturateFunction<int64_t>);
-	bigint_sat_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_sat_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_sat_fun.SetFallible(); // Mark as fallible to allow error propagation
 	saturate.AddFunction(bigint_sat_fun);
 
 	// Create an alias for saturate
@@ -410,12 +426,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 	// Define wrap for DOUBLE type
 	auto double_wrap_fun = ScalarFunction({LogicalType::DOUBLE, LogicalType::DOUBLE, LogicalType::DOUBLE},
 	                                      LogicalType::DOUBLE, WrapFunction<double>);
-	double_wrap_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	double_wrap_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_wrap_fun.SetFallible(); // Mark as fallible to allow error propagation
 
 	// Define wrap for BIGINT (int64_t) type
 	auto bigint_wrap_fun = ScalarFunction({LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::BIGINT},
 	                                      LogicalType::BIGINT, WrapFunction<int64_t>);
-	bigint_wrap_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_wrap_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_wrap_fun.SetFallible(); // Mark as fallible to allow error propagation
 
 	wrap.AddFunction(double_wrap_fun);
 	wrap.AddFunction(bigint_wrap_fun);
@@ -432,12 +450,13 @@ static void LoadInternal(ExtensionLoader &loader) {
 	                   PingPongFunction<double>                                         // implementation
 	    );
 	// Specify null handling: returns NULL if any input is NULL
-	double_pingpong_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
-
+	double_pingpong_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_pingpong_fun.SetFallible(); // Mark as fallible to allow error propagation
 	// Define pingpong for BIGINT (int64_t) type
 	auto bigint_pingpong_fun = ScalarFunction({LogicalType::BIGINT, LogicalType::BIGINT, LogicalType::BIGINT},
 	                                          LogicalType::BIGINT, PingPongFunction<int64_t>);
-	bigint_pingpong_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_pingpong_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_pingpong_fun.SetFallible(); // Mark as fallible to allow error propagation
 
 	// Add both type-specific implementations to the function set
 	pingpong.AddFunction(double_pingpong_fun);
@@ -450,12 +469,14 @@ static void LoadInternal(ExtensionLoader &loader) {
 
 	// Define fract for DOUBLE type
 	auto double_fract_fun = ScalarFunction({LogicalType::DOUBLE}, LogicalType::DOUBLE, FractFunction<double>);
-	double_fract_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	double_fract_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_fract_fun.SetFallible(); // Mark as fallible to allow error propagation
 	fract.AddFunction(double_fract_fun);
 
 	// Define fract for BIGINT (int64_t) type
 	auto bigint_fract_fun = ScalarFunction({LogicalType::BIGINT}, LogicalType::BIGINT, FractFunction<int64_t>);
-	bigint_fract_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_fract_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_fract_fun.SetFallible(); // Mark as fallible to allow error propagation
 	fract.AddFunction(bigint_fract_fun);
 
 	// ------------------------------------------------------------------------------
@@ -466,13 +487,15 @@ static void LoadInternal(ExtensionLoader &loader) {
 	// Define step for DOUBLE type
 	auto double_step_fun =
 	    ScalarFunction({LogicalType::DOUBLE, LogicalType::DOUBLE}, LogicalType::DOUBLE, StepFunction<double>);
-	double_step_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	double_step_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	double_step_fun.SetFallible(); // Mark as fallible to allow error propagation
 	step.AddFunction(double_step_fun);
 
 	// Define step for BIGINT (int64_t) type
 	auto bigint_step_fun =
 	    ScalarFunction({LogicalType::BIGINT, LogicalType::BIGINT}, LogicalType::BIGINT, StepFunction<int64_t>);
-	bigint_step_fun.null_handling = FunctionNullHandling::DEFAULT_NULL_HANDLING;
+	bigint_step_fun.SetNullHandling(FunctionNullHandling::DEFAULT_NULL_HANDLING);
+	bigint_step_fun.SetFallible(); // Mark as fallible to allow error propagation
 	step.AddFunction(bigint_step_fun);
 
 	// ------------------------------------------------------------------------------
